@@ -54,6 +54,49 @@ describe("team gate", () => {
     expect(await t.query(internal.otp.eligible, { email: "stranger@example.com" })).toBe(false);
   });
 
+  test("a non-codelude address can be invited and then receive a code", async () => {
+    const t = fresh();
+    const admin = await t.run(async (ctx) =>
+      ctx.db.insert("users", { email: "admin@codelude.com", role: "admin", status: "active" }),
+    );
+    const asAdmin = t.withIdentity({ subject: `${admin}|session` });
+
+    for (const email of ["ops@franchiseen.com", "person@gmail.com"]) {
+      const added = await asAdmin.mutation(api.team.inviteMember, {
+        email: `  ${email.toUpperCase()} `,
+        role: "member",
+        access: [],
+      });
+      expect(added.status).toBe("invited");
+      expect(await t.query(internal.otp.eligible, { email })).toBe(true);
+    }
+
+    const invited = await asAdmin.mutation(api.team.inviteMember, {
+      email: "  Alokk@Roborns.com ",
+      name: "Alokk Deep",
+      title: "Co-Founder (Ops)",
+      role: "member",
+      access: [{ venture: "Roborns", pages: ["tasks"] }],
+    });
+    expect(invited.status).toBe("invited");
+    expect(await t.query(internal.otp.eligible, { email: "alokk@roborns.com" })).toBe(true);
+
+    const prepared = await t.mutation(api.otp.prepare, { email: "alokk@roborns.com" });
+    expect(prepared.limited).toBe(false);
+    const userId = await t.run(async (ctx) => redeemTicket(ctx, "alokk@roborns.com"));
+    const user = await t.run(async (ctx) => ctx.db.get(userId));
+    expect(user?.email).toBe("alokk@roborns.com");
+    expect(user?.name).toBe("Alokk Deep");
+    expect(user?.title).toBe("Co-Founder (Ops)");
+    expect(user?.role).toBe("member");
+    expect(user?.status).toBe("active");
+    expect(user?.access).toEqual([{ venture: "Roborns", pages: ["tasks"] }]);
+    const invites = await t.run(async (ctx) =>
+      ctx.db.query("invites").withIndex("by_email", (q) => q.eq("email", "alokk@roborns.com")).collect(),
+    );
+    expect(invites).toHaveLength(0);
+  });
+
   test("a pending invite becomes a member and the invite is consumed", async () => {
     const t = fresh();
     const inviter = await t.run(async (ctx) =>

@@ -166,7 +166,7 @@ export default function MemberForm({
               ? initial?.status === 'inactive'
                 ? 'Saving reactivates this person. They sign in with a one-time code sent to their email.'
                 : 'Changes apply immediately, including on their next page load.'
-              : 'They sign in with a one-time code sent to this email. You can add them before they have signed in.'}
+              : 'They sign in with a one-time code sent to this email. Access applies on first sign-in. Any valid email address can be added.'}
           </p>
         </div>
 
@@ -194,7 +194,7 @@ export default function MemberForm({
               style={inputStyle}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@codelude.com"
+              placeholder="name@company.com"
               required={!editing}
               disabled={editing}
             />
