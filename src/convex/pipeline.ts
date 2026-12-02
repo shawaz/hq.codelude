@@ -1,5 +1,4 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
-import { assertAccess, requireUser, scopesForPage } from "./team";
+import { activeUserId, assertAccess, requireUser, scopesForPage } from "./team";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import {
@@ -199,7 +198,7 @@ export const stats = query({
 export const upcomingMeetings = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
 
     // Spans every venture, so there is nothing to assert against — filter the
@@ -231,7 +230,7 @@ export const upcomingMeetings = query({
 export const ventureBriefing = query({
   args: { venture: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return null;
 
     // Injected into the AI assistant's system prompt — without this check a

@@ -47,7 +47,7 @@ const DATA: PlatformFeatures[] = [
     domain: HQ_DOMAIN,
     color: '#eeeeee',
     features: [
-      { name: 'Team login',            description: 'Google OAuth via Convex Auth — restricted to @codelude.com accounts',                     status: 'live' },
+      { name: 'Team login',            description: 'Email one-time code via Convex Auth and Resend — team members only, no sign-up',          status: 'live' },
       { name: 'Protected routes',      description: 'Middleware-level auth guard — all /dashboard/* routes require an active session',        status: 'live' },
       { name: 'Accordion sidebar',     description: '10-section collapsible sidebar — auto-opens to active page, single section at a time',   status: 'live' },
       { name: 'Overview dashboard',    description: 'Venture status cards, quick stats, and activity feed',                                   status: 'live' },

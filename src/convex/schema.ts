@@ -41,13 +41,17 @@ const schema = defineSchema({
     ventureRoles: v.optional(
       v.array(v.object({ venture: v.string(), role: v.string() })),
     ),
+
+    // undefined and "active" may sign in. "inactive" is a deactivated member:
+    // their sessions are deleted and every server check rejects them.
+    status: v.optional(v.union(v.literal("active"), v.literal("inactive"))),
   })
     .index("email", ["email"])
     .index("phone", ["phone"]),
 
-  // Pending team members. A person cannot exist in `users` until they have
-  // signed in with Google, so an admin configures them here first; auth.ts
-  // applies and deletes the invite on their first sign-in.
+  // Pending team members. An admin adds the address here; the first OTP
+  // request creates the user from this row and deletes it. No code is sent
+  // for an address that is neither a user, an invite, nor a bootstrap admin.
   invites: defineTable({
     email: v.string(),   // lowercased on write — the join key against users.email
     name: v.optional(v.string()),
@@ -62,6 +66,21 @@ const schema = defineSchema({
     invitedBy: v.id("users"),
     createdAt: v.number(),
   }).index("by_email", ["email"]),
+
+  // One-time permit to ask Convex Auth to email a code. prepare() writes it;
+  // redeemTicket() consumes it inside the sign-in mutation. Not the OTP itself
+  // — that hash lives in authVerificationCodes.
+  otpTickets: defineTable({
+    email: v.string(),
+    expiresAt: v.number(),
+  }).index("by_email", ["email"]),
+
+  // Fixed-window counters for code requests. Key is "email:…" or "ip:…".
+  otpRateLimits: defineTable({
+    key: v.string(),
+    windowStart: v.number(),
+    count: v.number(),
+  }).index("by_key", ["key"]),
 
   // ─── Writable app data ──────────────────────────────────────────────
 

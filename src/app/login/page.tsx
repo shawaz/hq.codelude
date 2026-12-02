@@ -11,7 +11,7 @@ export default function LoginPage() {
         </div>
         <div className="login-header">
           <h1>Sign in</h1>
-          <p>Internal access only. Google account on the @codelude.com domain required.</p>
+          <p>Internal access only. Enter your team email and we’ll send a one-time code.</p>
         </div>
         <LoginForm />
       </div>

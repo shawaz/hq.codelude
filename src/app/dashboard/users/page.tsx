@@ -24,12 +24,15 @@ interface Member {
   title?: string;
   access?: Grant[];
   ventureRoles: { venture: string; role: string }[];
+  status?: 'active' | 'inactive';
 }
 
 /** Members holding at least one grant on this venture. */
 function membersOf(team: Member[] | undefined, venture: string): Member[] {
   return (team ?? []).filter(m =>
-    isUnrestricted(m) || (m.access ?? []).some(g => g.venture === venture && g.pages.length > 0),
+    m.status !== 'inactive' && (
+      isUnrestricted(m) || (m.access ?? []).some(g => g.venture === venture && g.pages.length > 0)
+    ),
   );
 }
 
@@ -55,6 +58,7 @@ function HumansSection({
   onEdit: (m: Member) => void;
 }) {
   const revokeInvite = useMutation(api.team.revokeInvite);
+  const deactivate = useMutation(api.team.removeMember);
   // Both lookups miss for any organization created after this file was
   // written. The non-null assertion threw, and VENTURE_DATA only ever had a
   // Llife key — so this already crashed for five of the six seeded scopes.
@@ -84,7 +88,7 @@ function HumansSection({
               <div style={{ fontWeight: 600, fontSize: '0.85rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name || m.email}</div>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: m.pending ? 'var(--muted)' : color, letterSpacing: '0.08em', textTransform: 'uppercase' }}>{roleLabel(m, venture)}</div>
             </div>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '0.15rem 0.5rem', border: `1px solid ${m.pending ? 'var(--card-border)' : 'rgba(93,202,165,0.3)'}`, color: m.pending ? 'var(--muted)' : '#dbdbdb', flexShrink: 0 }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '0.15rem 0.5rem', border: '1px solid var(--card-border)', color: m.pending ? 'var(--muted)' : 'var(--accent-text)', flexShrink: 0 }}>
               {m.pending ? 'Invited' : 'Active'}
             </span>
           </div>
@@ -92,17 +96,31 @@ function HumansSection({
           {m.pending && (
             <>
               <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.66rem', color: 'var(--muted)', lineHeight: 1.7, fontWeight: 300, margin: 0 }}>
-                Access applies the first time they sign in with this Google account.
+                They sign in with a one-time code sent to this email. Access applies on first sign-in.
               </p>
               {canManage && (
                 <button
-                  onClick={() => revokeInvite({ inviteId: m._id as Id<'invites'> })}
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); void revokeInvite({ inviteId: m._id as Id<'invites'> }); }}
                   style={{ marginTop: '0.6rem', padding: '0.2rem 0.55rem', background: 'transparent', border: '1px solid var(--card-border)', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}
                 >
                   Revoke invite
                 </button>
               )}
             </>
+          )}
+          {canManage && !m.pending && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!window.confirm(`Deactivate ${m.email}? They will be signed out and cannot request a new code.`)) return;
+                void deactivate({ userId: m._id as Id<'users'> });
+              }}
+              style={{ marginTop: '0.6rem', padding: '0.2rem 0.55rem', background: 'transparent', border: '1px solid var(--card-border)', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}
+            >
+              Deactivate
+            </button>
           )}
         </div>
       ))}
@@ -128,6 +146,51 @@ function HumansSection({
           Nobody has access to {venture} yet.
         </div>
       )}
+    </div>
+  );
+}
+
+function DeactivatedSection({
+  team,
+  onEdit,
+}: {
+  team: Member[] | undefined;
+  onEdit: (m: Member) => void;
+}) {
+  const reactivate = useMutation(api.team.reactivateMember);
+  const people = (team ?? []).filter(m => m.status === 'inactive');
+  if (people.length === 0) return null;
+
+  return (
+    <div style={{ marginTop: '1.75rem' }}>
+      <div className="section-label">Deactivated</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', background: 'var(--card-border)' }}>
+        {people.map(m => (
+          <div key={m._id} style={{ background: 'var(--card-bg)', padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 600, fontSize: '0.82rem' }}>{m.name || m.email}</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--muted)' }}>{m.email}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onEdit(m)}
+              style={{ padding: '0.35rem 0.7rem', background: 'transparent', border: '1px solid var(--card-border)', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => void reactivate({ userId: m._id as Id<'users'> })}
+              style={{ padding: '0.35rem 0.7rem', background: 'var(--accent)', border: '1px solid var(--accent)', color: 'var(--on-accent)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}
+            >
+              Reactivate
+            </button>
+          </div>
+        ))}
+      </div>
+      <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--muted)', marginTop: '0.6rem', lineHeight: 1.6 }}>
+        Reactivating lets them sign in again. Page access stays empty until you edit them.
+      </p>
     </div>
   );
 }
@@ -363,6 +426,7 @@ export default function TeamPage() {
         role: m.role === 'admin' ? 'admin' : 'member',
         access: m.access ?? [],
         ventureRoles: m.ventureRoles,
+        status: m.status,
       },
     });
   }
@@ -425,10 +489,12 @@ export default function TeamPage() {
       )}
       {tab === 'org'    && <OrgSection    venture={venture.name} team={team} scope={venture} />}
 
+      {canManage && tab === 'humans' && <DeactivatedSection team={team} onEdit={openEdit} />}
+
       {canManage && tab === 'humans' && (
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--muted)', marginTop: '1.5rem', lineHeight: 1.7 }}>
           Click a member to edit their page access. Access is granted per venture and per page —
-          everything is off by default.
+          everything is off by default. Deactivated people cannot sign in until you reactivate them.
         </p>
       )}
 

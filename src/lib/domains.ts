@@ -10,8 +10,8 @@
  * of five venture domains, and is referenced from the venture data rather than
  * from here. Only move it in if Llife ever becomes the company again.
  *
- * Changing the company host means editing ROOT_DOMAIN, then DNS, the Vercel
- * domain, and ALLOWED_EMAIL_DOMAINS in src/convex/access.ts. Nothing else.
+ * Changing the company host means editing ROOT_DOMAIN, then DNS and the host
+ * that serves HQ. Sign-in is the team list (and HQ_ADMIN_EMAILS), not the domain.
  */
 
 export const ROOT_DOMAIN = 'codelude.com';

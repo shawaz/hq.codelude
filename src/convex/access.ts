@@ -115,19 +115,9 @@ export function isActiveScope(
   return !!name && live.includes(name);
 }
 
-/**
- * Email domains permitted to sign in.
- *
- * codelude.com is the company domain again. llife.app is kept accepted so the
- * accounts issued during the Codelude period do not lose access the moment this
- * deploys — drop it from this array once every member is on @codelude.com.
- */
-export const ALLOWED_EMAIL_DOMAINS = ['codelude.com', 'llife.app'] as const;
-
-export function isAllowedEmail(email: string | undefined | null): boolean {
-  const e = email?.toLowerCase().trim();
-  return !!e && ALLOWED_EMAIL_DOMAINS.some((d) => e.endsWith(`@${d}`));
-}
+// Sign-in is not domain-gated. An address can receive a code only when it is
+// already a team member, a pending invite, or listed in HQ_ADMIN_EMAILS.
+// See src/convex/otp.ts.
 
 // ─── PAGE REGISTRY ────────────────────────────────────────────────────────────
 

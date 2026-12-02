@@ -83,7 +83,7 @@ body{background:var(--black);color:var(--off-white);font-family:var(--font-head)
 .hq-badge{font-family:var(--font-mono);font-size:0.6rem;letter-spacing:0.15em;padding:0.2rem 0.55rem;border:1px solid var(--accent);color:var(--accent-text);text-transform:uppercase}
 
 /* ── LOGIN PAGE ── */
-.login-page{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--black);position:relative}
+.login-page{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--black);position:relative;padding:1.5rem}
 .login-page::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,var(--accent-glow) 0%,transparent 60%);pointer-events:none}
 .login-card{width:100%;max-width:400px;padding:2.5rem;background:var(--card-bg);border:1px solid var(--card-border);position:relative;z-index:1}
 .login-logo{display:flex;align-items:center;gap:0.75rem;margin-bottom:2.5rem}
@@ -92,6 +92,10 @@ body{background:var(--black);color:var(--off-white);font-family:var(--font-head)
 .login-header p{font-family:var(--font-mono);font-size:0.68rem;color:var(--muted);font-weight:300}
 .login-form{display:flex;flex-direction:column;gap:1.2rem}
 .login-error{font-family:var(--font-mono);font-size:0.68rem;color:var(--st-red);padding:0.75rem 1rem;border:1px solid color-mix(in srgb,var(--st-red) 30%,transparent);background:color-mix(in srgb,var(--st-red) 6%,transparent)}
+.login-note{font-family:var(--font-mono);font-size:0.68rem;color:var(--muted);line-height:1.6;font-weight:300}
+.login-code{letter-spacing:0.35em;text-align:center;font-size:1.05rem}
+.login-back{background:none;border:none;padding:0;cursor:pointer;font-family:var(--font-mono);font-size:0.6rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)}
+.login-back:hover{color:var(--off-white)}
 
 /* ── DASHBOARD SHELL ── */
 .hq-layout{display:flex;min-height:100vh}

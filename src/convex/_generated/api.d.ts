@@ -18,6 +18,7 @@ import type * as franchiseen from "../franchiseen.js";
 import type * as http from "../http.js";
 import type * as migrations from "../migrations.js";
 import type * as offices from "../offices.js";
+import type * as otp from "../otp.js";
 import type * as organizations from "../organizations.js";
 import type * as pipeline from "../pipeline.js";
 import type * as planDocs from "../planDocs.js";
@@ -46,6 +47,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   migrations: typeof migrations;
   offices: typeof offices;
+  otp: typeof otp;
   organizations: typeof organizations;
   pipeline: typeof pipeline;
   planDocs: typeof planDocs;

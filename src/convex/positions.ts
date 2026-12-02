@@ -10,7 +10,7 @@
  * exists separately for a role raised in error.
  */
 
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { activeUserId } from "./team";
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { isActiveScope } from "./access";
@@ -40,7 +40,7 @@ const ACTIVE = new Set(["open", "hiring", "on-hold"]);
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
 
     // Roles under an archived venture stay in the table rather than being

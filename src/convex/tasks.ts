@@ -17,7 +17,7 @@
  * day, admin or not.
  */
 
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { activeUserId } from "./team";
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { requireUser } from "./team";
@@ -35,7 +35,7 @@ const assigneeType = v.union(v.literal("human"), v.literal("agent"));
 export const list = query({
   args: { project: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
 
     const all = args.project
@@ -68,7 +68,7 @@ export const list = query({
 export const get = query({
   args: { key: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return null;
 
     const bySeed = await ctx.db
@@ -349,7 +349,7 @@ export const syncTitles = internalMutation({
 export const today = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
 
     const rows = await ctx.db
