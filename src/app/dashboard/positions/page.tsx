@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useActiveScope } from '@/lib/use-active-scope';
 import { useQuery, useMutation } from 'convex/react';
 import { api } from '@/convex/_generated/api';
+import type { Id } from '@/convex/_generated/dataModel';
 import { VENTURES } from '@/lib/ventures';
 import { sc, scBorder } from '@/lib/status-colors';
 
@@ -15,7 +16,7 @@ const STATUS_STYLES: Record<string, { color: string; label: string }> = {
   closed:    { color: 'var(--muted)', label: 'Closed'  },
 };
 const PRIORITY_COLOR: Record<string, string> = { critical: '#9d9d9d', high: '#b5b5b5', medium: 'var(--muted)' };
-const TYPES = ['Full-time', 'Contract', 'Part-time', 'Advisory'] as const;
+const TYPES = ['Full-time', 'Contract', 'Part-time', 'Advisory', 'Internship'] as const;
 
 // `filled` and `closed` are archive states — the page is a hiring worklist, so
 // they are hidden until you ask for them.
@@ -46,9 +47,12 @@ const chip: React.CSSProperties = {
 
 export default function PositionsPage() {
   const positions = useQuery(api.positions.list);
+  const me        = useQuery(api.team.getCurrentUser);
   const create    = useMutation(api.positions.create);
+  const update    = useMutation(api.positions.update);
   const setStatus = useMutation(api.positions.setStatus);
   const remove    = useMutation(api.positions.remove);
+  const isAdmin   = me?.role === 'admin';
 
   const [filter, setFilter] = useState<typeof FILTERS[number]['key']>('active');
   const [adding, setAdding] = useState(false);
@@ -85,6 +89,9 @@ export default function PositionsPage() {
         location:    String(fd.get('location') ?? '').trim() || undefined,
         keySkills:   String(fd.get('keySkills') ?? '').split(',').map(s => s.trim()).filter(Boolean),
         notes:       String(fd.get('notes') ?? '').trim() || undefined,
+        description: String(fd.get('description') ?? '').trim() || undefined,
+        applyUrl:    String(fd.get('applyUrl') ?? '').trim() || undefined,
+        applyEmail:  String(fd.get('applyEmail') ?? '').trim() || undefined,
       });
       form.reset();
       setAdding(false);
@@ -147,6 +154,14 @@ export default function PositionsPage() {
           <div style={{ marginTop: '0.85rem' }}>
             <label style={label}>Key skills (comma separated)</label>
             <input name="keySkills" style={field} />
+          </div>
+          <div style={{ marginTop: '0.85rem' }}>
+            <label style={label}>Public description</label>
+            <textarea name="description" rows={2} style={{ ...field, resize: 'vertical' }} placeholder="Shown on the Join page while this role is open" />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.85rem', marginTop: '0.85rem' }}>
+            <div><label style={label}>Apply URL</label><input name="applyUrl" style={field} placeholder="https://" /></div>
+            <div><label style={label}>Apply email</label><input name="applyEmail" style={field} placeholder="Optional" /></div>
           </div>
           <div style={{ marginTop: '0.85rem' }}>
             <label style={label}>Notes</label>
@@ -285,9 +300,74 @@ export default function PositionsPage() {
                 {p.notes && (
                   <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.67rem', color: 'var(--muted)', lineHeight: 1.6, fontWeight: 300 }}>{p.notes}</div>
                 )}
+                {isAdmin && (
+                  <AdminPositionTools
+                    id={p._id}
+                    description={p.description ?? ''}
+                    applyUrl={p.applyUrl ?? ''}
+                    applyEmail={p.applyEmail ?? ''}
+                    onSave={(patch) => update({ id: p._id, ...patch })}
+                  />
+                )}
               </div>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AdminPositionTools({
+  id,
+  description,
+  applyUrl,
+  applyEmail,
+  onSave,
+}: {
+  id: Id<'positions'>;
+  description: string;
+  applyUrl: string;
+  applyEmail: string;
+  onSave: (patch: { description?: string; applyUrl?: string; applyEmail?: string }) => Promise<unknown>;
+}) {
+  const [open, setOpen] = useState(false);
+  const apps = useQuery(api.join.applicationsFor, open ? { positionId: id } : 'skip');
+  const [desc, setDesc] = useState(description);
+  const [url, setUrl] = useState(applyUrl);
+  const [mail, setMail] = useState(applyEmail);
+
+  return (
+    <div style={{ marginTop: '0.8rem' }}>
+      <button type="button" onClick={() => setOpen((v) => !v)} style={{ ...chip, cursor: 'pointer', background: 'transparent', border: '1px solid var(--card-border)', color: 'var(--muted)' }}>
+        {open ? 'Hide applications' : 'Applications and listing'}
+      </button>
+      {open && (
+        <div style={{ marginTop: '0.7rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <label style={label}>Public description</label>
+          <textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={2} style={{ ...field, resize: 'vertical' }} />
+          <label style={label}>Apply URL</label>
+          <input value={url} onChange={(e) => setUrl(e.target.value)} style={field} placeholder="https://" />
+          <label style={label}>Apply email</label>
+          <input value={mail} onChange={(e) => setMail(e.target.value)} style={field} />
+          <button type="button" onClick={() => void onSave({ description: desc, applyUrl: url, applyEmail: mail })} style={{ ...chip, cursor: 'pointer', background: 'var(--accent)', border: '1px solid var(--accent)', color: 'var(--on-accent)', width: 'fit-content' }}>
+            Save listing
+          </button>
+          {(apps ?? []).length === 0 ? (
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--muted)' }}>No applications yet.</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', background: 'var(--card-border)' }}>
+              {(apps ?? []).map((app) => (
+                <div key={app._id} style={{ background: 'var(--card-bg-alt)', padding: '0.55rem 0.7rem' }}>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 600 }}>{app.name}</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--muted)' }}>
+                    {app.email}{app.link ? ` · ${app.link}` : ''}
+                  </div>
+                  {app.notes && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--muted)' }}>{app.notes}</div>}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

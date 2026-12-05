@@ -11,6 +11,7 @@ import { isUnrestricted, type Grant } from '@/lib/nav';
 import { sc, scBorder } from '@/lib/status-colors';
 import { openRolesFor } from '@/lib/agents';
 import AgentForm, { type AgentDraft } from '@/components/AgentForm';
+import AccessRequests from '@/components/AccessRequests';
 import { agentTool } from '@/lib/agent-tools';
 
 /** A row from team.getTeam — a real user, or an invite not yet redeemed. */
@@ -446,6 +447,8 @@ export default function TeamPage() {
           }}>+ Add team member</button>
         )}
       </div>
+
+      {canManage && <AccessRequests />}
 
       {/* Venture selector */}
 

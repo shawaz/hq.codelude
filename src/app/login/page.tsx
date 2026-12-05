@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import LoginForm from '@/components/LoginForm';
 import Logo from '@/components/Logo';
 
@@ -14,6 +15,7 @@ export default function LoginPage() {
           <p>Internal access only. Enter your team email and we’ll send a one-time code.</p>
         </div>
         <LoginForm />
+        <Link href="/join" className="login-join">Join our team</Link>
       </div>
     </div>
   );

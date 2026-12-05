@@ -106,7 +106,7 @@ export const eligible = internalQuery({
   },
 });
 
-async function takeSlot(
+export async function chargeWindow(
   ctx: MutationCtx,
   key: string,
   max: number,
@@ -146,13 +146,13 @@ export const prepare = mutation({
     const email = normalizeEmail(args.email);
     if (!isValidEmail(email)) return { limited: false as const };
 
-    const emailLimited = await takeSlot(ctx, `email:${email}`, MAX_SENDS_PER_EMAIL);
+    const emailLimited = await chargeWindow(ctx, `email:${email}`, MAX_SENDS_PER_EMAIL);
 
     let ipLimited = false;
     const configured = process.env.OTP_INTERNAL_SECRET ?? "";
     const ip = args.ip?.trim().slice(0, 64) ?? "";
     if (ip && configured && args.secret && secretsMatch(args.secret, configured)) {
-      ipLimited = await takeSlot(ctx, `ip:${ip}`, MAX_SENDS_PER_IP);
+      ipLimited = await chargeWindow(ctx, `ip:${ip}`, MAX_SENDS_PER_IP);
     }
 
     const existing = await ctx.db

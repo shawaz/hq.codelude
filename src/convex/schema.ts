@@ -454,7 +454,12 @@ const schema = defineSchema({
       v.literal("Contract"),
       v.literal("Part-time"),
       v.literal("Advisory"),
+      v.literal("Internship"),
     ),
+    // Shown on the public /join page when status is "open".
+    description: v.optional(v.string()),
+    applyUrl: v.optional(v.string()),
+    applyEmail: v.optional(v.string()),
     status: v.union(
       v.literal("open"),
       v.literal("hiring"),
@@ -497,13 +502,36 @@ const schema = defineSchema({
       v.literal("rejected"),
     ),
     notes: v.optional(v.string()),
+    // Set when someone applies from /join. Older rows only have the title string.
+    positionId: v.optional(v.id("positions")),
+    link: v.optional(v.string()),
     resumeId: v.optional(v.id("_storage")),
     resumeName: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.optional(v.number()),
   })
     .index("by_status", ["status"])
-    .index("by_position", ["position"]),
+    .index("by_position", ["position"])
+    .index("by_positionId", ["positionId"]),
+
+  // Someone already working with the company, asking HR to add their HQ login.
+  // Public to submit. Admins approve or dismiss. Not a sign-up.
+  accessRequests: defineTable({
+    name: v.string(),
+    email: v.string(),
+    role: v.string(),
+    note: v.optional(v.string()),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("dismissed"),
+    ),
+    createdAt: v.number(),
+    resolvedAt: v.optional(v.number()),
+    resolvedBy: v.optional(v.id("users")),
+  })
+    .index("by_email", ["email"])
+    .index("by_status", ["status"]),
 
   // ─── AI agents ──────────────────────────────────────────────────────
   // Migrated out of src/lib/agents.ts, which held seventeen literals under a

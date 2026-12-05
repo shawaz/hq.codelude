@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
+import { clientIp } from "@/lib/request-ip";
 import {
   OTP_INVALID_EMAIL_MESSAGE,
   OTP_NEUTRAL_MESSAGE,
@@ -75,12 +76,4 @@ export async function POST(req: Request) {
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
 
   return NextResponse.json({ proceed: true, message: OTP_NEUTRAL_MESSAGE });
-}
-
-function clientIp(req: Request): string {
-  const real = req.headers.get("x-real-ip")?.trim();
-  if (real) return real;
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]!.trim();
-  return "";
 }

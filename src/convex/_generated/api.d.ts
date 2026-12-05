@@ -17,6 +17,7 @@ import type * as contacts from "../contacts.js";
 import type * as content from "../content.js";
 import type * as franchiseen from "../franchiseen.js";
 import type * as http from "../http.js";
+import type * as join from "../join.js";
 import type * as migrations from "../migrations.js";
 import type * as offices from "../offices.js";
 import type * as otp from "../otp.js";
@@ -47,6 +48,7 @@ declare const fullApi: ApiFromModules<{
   content: typeof content;
   franchiseen: typeof franchiseen;
   http: typeof http;
+  join: typeof join;
   migrations: typeof migrations;
   offices: typeof offices;
   otp: typeof otp;

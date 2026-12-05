@@ -18,7 +18,9 @@ export const PATHNAME_HEADER = "x-hq-pathname";
 // stay reachable without a session — everything else stays behind auth.
 const isPublicRoute = createRouteMatcher([
   "/login",
+  "/join",
   "/api/auth(.*)",
+  "/api/join(.*)",
   "/api/leads",
 ]);
 
