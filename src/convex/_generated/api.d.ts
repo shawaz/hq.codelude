@@ -14,6 +14,7 @@ import type * as aichat from "../aichat.js";
 import type * as applications from "../applications.js";
 import type * as auth from "../auth.js";
 import type * as contacts from "../contacts.js";
+import type * as content from "../content.js";
 import type * as franchiseen from "../franchiseen.js";
 import type * as http from "../http.js";
 import type * as migrations from "../migrations.js";
@@ -43,6 +44,7 @@ declare const fullApi: ApiFromModules<{
   applications: typeof applications;
   auth: typeof auth;
   contacts: typeof contacts;
+  content: typeof content;
   franchiseen: typeof franchiseen;
   http: typeof http;
   migrations: typeof migrations;
