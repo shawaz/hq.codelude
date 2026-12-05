@@ -40,10 +40,14 @@ describe("rate window", () => {
 });
 
 describe("team gate", () => {
-  test("an unknown email gets a ticket but no user", async () => {
+  test("an unknown email is not_member and gets no ticket and no email path", async () => {
     const t = fresh();
     const prepared = await t.mutation(api.otp.prepare, { email: "Stranger@Example.com" });
-    expect(prepared.limited).toBe(false);
+    expect(prepared.status).toBe("not_member");
+    const tickets = await t.run(async (ctx) =>
+      ctx.db.query("otpTickets").withIndex("by_email", (q) => q.eq("email", "stranger@example.com")).collect(),
+    );
+    expect(tickets).toHaveLength(0);
     await expect(
       t.run(async (ctx) => {
         await redeemTicket(ctx, "stranger@example.com");
@@ -82,7 +86,7 @@ describe("team gate", () => {
     expect(await t.query(internal.otp.eligible, { email: "alokk@roborns.com" })).toBe(true);
 
     const prepared = await t.mutation(api.otp.prepare, { email: "alokk@roborns.com" });
-    expect(prepared.limited).toBe(false);
+    expect(prepared.status).toBe("sent");
     const userId = await t.run(async (ctx) => redeemTicket(ctx, "alokk@roborns.com"));
     const user = await t.run(async (ctx) => ctx.db.get(userId));
     expect(user?.email).toBe("alokk@roborns.com");
@@ -124,12 +128,17 @@ describe("team gate", () => {
     expect(invites).toHaveLength(0);
   });
 
-  test("a deactivated member cannot redeem a code", async () => {
+  test("a deactivated member gets not_member and no ticket", async () => {
     const t = fresh();
     await t.run(async (ctx) =>
       ctx.db.insert("users", { email: "gone@codelude.com", role: "member", status: "inactive" }),
     );
-    await t.mutation(api.otp.prepare, { email: "gone@codelude.com" });
+    const prepared = await t.mutation(api.otp.prepare, { email: "gone@codelude.com" });
+    expect(prepared.status).toBe("not_member");
+    const tickets = await t.run(async (ctx) =>
+      ctx.db.query("otpTickets").withIndex("by_email", (q) => q.eq("email", "gone@codelude.com")).collect(),
+    );
+    expect(tickets).toHaveLength(0);
     await expect(
       t.run(async (ctx) => {
         await redeemTicket(ctx, "gone@codelude.com");
@@ -185,10 +194,14 @@ describe("team gate", () => {
     const t = fresh();
     for (let i = 0; i < 5; i++) {
       const step = await t.mutation(api.otp.prepare, { email: "nobody@example.com" });
-      expect(step.limited).toBe(false);
+      expect(step.status).toBe("not_member");
     }
     const blocked = await t.mutation(api.otp.prepare, { email: "nobody@example.com" });
-    expect(blocked.limited).toBe(true);
+    expect(blocked.status).toBe("limited");
+    const tickets = await t.run(async (ctx) =>
+      ctx.db.query("otpTickets").withIndex("by_email", (q) => q.eq("email", "nobody@example.com")).collect(),
+    );
+    expect(tickets).toHaveLength(0);
     const users = await t.run(async (ctx) => ctx.db.query("users").collect());
     expect(users).toHaveLength(0);
   });
@@ -204,21 +217,21 @@ describe("team gate", () => {
           ip: "203.0.113.5",
           secret: "test-secret",
         });
-        expect(step.limited).toBe(false);
+        expect(step.status).toBe("not_member");
       }
       const blocked = await t.mutation(api.otp.prepare, {
         email: "person20@example.com",
         ip: "203.0.113.5",
         secret: "test-secret",
       });
-      expect(blocked.limited).toBe(true);
+      expect(blocked.status).toBe("limited");
 
       const spoofed = await t.mutation(api.otp.prepare, {
         email: "person21@example.com",
         ip: "203.0.113.5",
         secret: "wrong",
       });
-      expect(spoofed.limited).toBe(false);
+      expect(spoofed.status).toBe("not_member");
     } finally {
       if (previous === undefined) delete process.env.OTP_INTERNAL_SECRET;
       else process.env.OTP_INTERNAL_SECRET = previous;

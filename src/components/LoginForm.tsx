@@ -1,14 +1,18 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuthActions } from '@convex-dev/auth/react';
 import {
   OTP_INVALID_CODE_MESSAGE,
   OTP_INVALID_EMAIL_MESSAGE,
+  OTP_NOT_MEMBER_MESSAGE,
   OTP_PROVIDER_ID,
+  OTP_RATE_LIMIT_MESSAGE,
   isValidEmail,
   normalizeEmail,
+  otpSentMessage,
 } from '@/convex/otpLogic';
 
 type Step = 'email' | 'code';
@@ -21,6 +25,7 @@ export default function LoginForm() {
   const [code, setCode] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [notMember, setNotMember] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function requestCode(event: FormEvent) {
@@ -33,6 +38,7 @@ export default function LoginForm() {
     setLoading(true);
     setError('');
     setMessage('');
+    setNotMember(false);
     try {
       const res = await fetch('/api/auth/request-code', {
         method: 'POST',
@@ -40,16 +46,25 @@ export default function LoginForm() {
         body: JSON.stringify({ email: next }),
       });
       const data = (await res.json().catch(() => null)) as {
-        proceed?: boolean;
+        status?: string;
         message?: string;
       } | null;
-      if (!res.ok || data?.proceed === false) {
-        setError(data?.message || OTP_INVALID_EMAIL_MESSAGE);
+      if (data?.status === 'not_member') {
+        setEmail(next);
+        setNotMember(true);
+        return;
+      }
+      if (data?.status === 'limited') {
+        setError(data.message || OTP_RATE_LIMIT_MESSAGE);
+        return;
+      }
+      if (!res.ok || data?.status !== 'sent') {
+        setError(data?.message || 'Something went wrong. Try again.');
         return;
       }
       setEmail(next);
       setCode('');
-      setMessage(data?.message ?? '');
+      setMessage(otpSentMessage(next));
       setStep('code');
     } catch {
       setError('Something went wrong. Try again.');
@@ -114,6 +129,7 @@ export default function LoginForm() {
             setCode('');
             setError('');
             setMessage('');
+            setNotMember(false);
           }}
         >
           Use a different email
@@ -139,6 +155,17 @@ export default function LoginForm() {
           required
         />
       </div>
+      {notMember && (
+        <div className="login-not-member" role="status">
+          <p>{OTP_NOT_MEMBER_MESSAGE}</p>
+          <div className="login-not-member-actions">
+            <Link href="/join">Join our team</Link>
+            <Link href={`/join?email=${encodeURIComponent(normalizeEmail(email))}#notify-hr`}>
+              Already onboarded? Notify HR
+            </Link>
+          </div>
+        </div>
+      )}
       <button className="btn-primary" type="submit" disabled={loading} style={{ width: '100%' }}>
         {loading ? 'Sending…' : 'Email me a code'}
       </button>
