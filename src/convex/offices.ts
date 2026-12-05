@@ -14,7 +14,7 @@
  * open roles can — see the note on the schema.
  */
 
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { activeUserId } from "./team";
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { requireUser } from "./team";
@@ -31,7 +31,7 @@ const status = v.union(v.literal("active"), v.literal("planned"), v.literal("vir
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
     const rows = await ctx.db.query("offices").collect();
     // Active first — a planned office is a note, an active one is a place.

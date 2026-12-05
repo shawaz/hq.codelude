@@ -10,18 +10,32 @@
  * exists separately for a role raised in error.
  */
 
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { activeUserId } from "./team";
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { isActiveScope } from "./access";
 import { liveScopeNames } from "./scopes";
 import { requireUser } from "./team";
+import { isValidEmail, normalizeEmail } from "./otpLogic";
+
+function cleanUrl(value: string | undefined): string | undefined {
+  const url = value?.trim() ?? "";
+  if (!url) return undefined;
+  if (!/^https?:\/\//i.test(url)) return undefined;
+  return url.slice(0, 500);
+}
+
+function cleanApplyEmail(value: string | undefined): string | undefined {
+  const email = normalizeEmail(value ?? "");
+  return isValidEmail(email) ? email : undefined;
+}
 
 const type = v.union(
   v.literal("Full-time"),
   v.literal("Contract"),
   v.literal("Part-time"),
   v.literal("Advisory"),
+  v.literal("Internship"),
 );
 
 const status = v.union(
@@ -40,7 +54,7 @@ const ACTIVE = new Set(["open", "hiring", "on-hold"]);
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
 
     // Roles under an archived venture stay in the table rather than being
@@ -71,6 +85,9 @@ export const create = mutation({
     location: v.optional(v.string()),
     keySkills: v.optional(v.array(v.string())),
     notes: v.optional(v.string()),
+    description: v.optional(v.string()),
+    applyUrl: v.optional(v.string()),
+    applyEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     await requireUser(ctx);
@@ -88,6 +105,9 @@ export const create = mutation({
       location: args.location?.trim() || undefined,
       keySkills: (args.keySkills ?? []).map((s) => s.trim()).filter(Boolean),
       notes: args.notes?.trim() || undefined,
+      description: args.description?.trim().slice(0, 600) || undefined,
+      applyUrl: cleanUrl(args.applyUrl),
+      applyEmail: cleanApplyEmail(args.applyEmail),
       createdAt: Date.now(),
     });
   },
@@ -124,6 +144,9 @@ export const update = mutation({
     location: v.optional(v.string()),
     keySkills: v.optional(v.array(v.string())),
     notes: v.optional(v.string()),
+    description: v.optional(v.string()),
+    applyUrl: v.optional(v.string()),
+    applyEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     await requireUser(ctx);
@@ -135,6 +158,12 @@ export const update = mutation({
         const t = String(val).trim();
         if (!t) throw new Error("Title cannot be empty");
         patch.title = t.slice(0, 200);
+      } else if (k === "description") {
+        patch.description = String(val).trim().slice(0, 600) || undefined;
+      } else if (k === "applyUrl") {
+        patch.applyUrl = cleanUrl(String(val));
+      } else if (k === "applyEmail") {
+        patch.applyEmail = cleanApplyEmail(String(val));
       } else {
         patch[k] = val;
       }

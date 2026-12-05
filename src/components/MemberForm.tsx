@@ -24,6 +24,7 @@ export interface MemberDraft {
   role: 'admin' | 'member';
   access?: Grant[];
   ventureRoles: { venture: string; role: string }[];
+  status?: 'active' | 'inactive';
 }
 
 const inputStyle: React.CSSProperties = {
@@ -58,6 +59,7 @@ export default function MemberForm({
 }) {
   const inviteMember = useMutation(api.team.inviteMember);
   const updateMember = useMutation(api.team.updateMember);
+  const deactivate = useMutation(api.team.removeMember);
 
   const editing = Boolean(initial?.userId);
 
@@ -161,8 +163,10 @@ export default function MemberForm({
             }}
           >
             {editing
-              ? 'Changes apply immediately, including on their next page load.'
-              : 'They sign in with their @codelude.com Google account. Access applies on first sign-in — you can add them before the account exists.'}
+              ? initial?.status === 'inactive'
+                ? 'Saving reactivates this person. They sign in with a one-time code sent to their email.'
+                : 'Changes apply immediately, including on their next page load.'
+              : 'They sign in with a one-time code sent to this email. Access applies on first sign-in. Any valid email address can be added.'}
           </p>
         </div>
 
@@ -190,7 +194,7 @@ export default function MemberForm({
               style={inputStyle}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@codelude.com"
+              placeholder="name@company.com"
               required={!editing}
               disabled={editing}
             />
@@ -284,7 +288,7 @@ export default function MemberForm({
               marginTop: '1rem',
               fontFamily: 'var(--font-mono)',
               fontSize: '0.65rem',
-              color: '#9d9d9d',
+              color: 'var(--st-red)',
             }}
           >
             {error}
@@ -299,6 +303,39 @@ export default function MemberForm({
             marginTop: '1.25rem',
           }}
         >
+          {editing && initial?.userId && !initial.pending && initial.status !== 'inactive' && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                if (!initial?.userId) return;
+                if (!window.confirm(`Deactivate ${initial.email}? They will be signed out and cannot request a new code.`)) return;
+                setError(null);
+                setBusy(true);
+                try {
+                  await deactivate({ userId: initial.userId as Id<'users'> });
+                  onClose();
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Something went wrong');
+                  setBusy(false);
+                }
+              }}
+              style={{
+                marginRight: 'auto',
+                padding: '0.5rem 1.1rem',
+                background: 'transparent',
+                border: '1px solid var(--card-border)',
+                color: 'var(--muted)',
+                cursor: busy ? 'wait' : 'pointer',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.65rem',
+                letterSpacing: '0.1em',
+                textTransform: 'uppercase',
+              }}
+            >
+              Deactivate
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -332,7 +369,7 @@ export default function MemberForm({
               textTransform: 'uppercase',
             }}
           >
-            {busy ? 'Saving…' : editing ? 'Save changes' : 'Add member'}
+            {busy ? 'Saving…' : editing ? (initial?.status === 'inactive' ? 'Reactivate and save' : 'Save changes') : 'Add member'}
           </button>
         </div>
       </form>

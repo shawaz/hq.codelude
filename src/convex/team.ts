@@ -2,11 +2,9 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
-  ALLOWED_EMAIL_DOMAINS,
   can,
-  isAllowedEmail,
   normalizeAccess,
   venturesForPage,
   venturesForUser,
@@ -14,6 +12,8 @@ import {
   type LiveScopes,
 } from "./access";
 import { liveScopeNames } from "./scopes";
+import { findUserByEmail } from "./otp";
+import { isValidEmail, normalizeEmail } from "./otpLogic";
 
 // ─── SHARED GUARDS ────────────────────────────────────────────────────────────
 // Imported by pipeline.ts. These are the checks that make the matrix real —
@@ -21,10 +21,27 @@ import { liveScopeNames } from "./scopes";
 
 type AnyCtx = QueryCtx | MutationCtx;
 
-export async function requireUser(ctx: AnyCtx): Promise<Doc<"users">> {
+/**
+ * The signed-in user, or null when the JWT is missing, the user doc is gone,
+ * or the member has been deactivated. Deactivation must win over a still-valid
+ * access token — Convex Auth JWTs keep verifying until they expire.
+ */
+export async function loadActiveUser(ctx: AnyCtx): Promise<Doc<"users"> | null> {
   const userId = await getAuthUserId(ctx);
-  if (userId === null) throw new Error("Not authenticated");
+  if (userId === null) return null;
   const user = await ctx.db.get(userId);
+  if (!user || user.status === "inactive") return null;
+  return user;
+}
+
+/** Same check as loadActiveUser, for queries that only need the id. */
+export async function activeUserId(ctx: AnyCtx): Promise<Id<"users"> | null> {
+  const user = await loadActiveUser(ctx);
+  return user?._id ?? null;
+}
+
+export async function requireUser(ctx: AnyCtx): Promise<Doc<"users">> {
+  const user = await loadActiveUser(ctx);
   if (!user) throw new Error("Not authenticated");
   return user;
 }
@@ -87,8 +104,45 @@ function cleanVentureRoles(
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
+async function activeAdminCount(ctx: AnyCtx): Promise<number> {
+  const users = await ctx.db.query("users").collect();
+  return users.filter((u) => u.role === "admin" && u.status !== "inactive").length;
+}
+
+/** Drop sessions, refresh tokens, and unused codes so a deactivated member cannot refresh. */
+async function revokeSessions(ctx: MutationCtx, userId: Id<"users">, email?: string) {
+  const sessions = await ctx.db
+    .query("authSessions")
+    .withIndex("userId", (q) => q.eq("userId", userId))
+    .collect();
+  for (const session of sessions) {
+    const tokens = await ctx.db
+      .query("authRefreshTokens")
+      .withIndex("sessionId", (q) => q.eq("sessionId", session._id))
+      .collect();
+    for (const token of tokens) await ctx.db.delete(token._id);
+    await ctx.db.delete(session._id);
+  }
+
+  const accounts = await ctx.db
+    .query("authAccounts")
+    .withIndex("userIdAndProvider", (q) => q.eq("userId", userId))
+    .collect();
+  for (const account of accounts) {
+    const codes = await ctx.db
+      .query("authVerificationCodes")
+      .withIndex("accountId", (q) => q.eq("accountId", account._id))
+      .collect();
+    for (const code of codes) await ctx.db.delete(code._id);
+  }
+
+  if (email) {
+    const tickets = await ctx.db
+      .query("otpTickets")
+      .withIndex("by_email", (q) => q.eq("email", normalizeEmail(email)))
+      .collect();
+    for (const ticket of tickets) await ctx.db.delete(ticket._id);
+  }
 }
 
 /**
@@ -105,9 +159,7 @@ function accessForRole(role: "admin" | "member", access: Grant[], live: LiveScop
 export const getCurrentUser = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) return null;
-    const user = await ctx.db.get(userId);
+    const user = await loadActiveUser(ctx);
     if (!user) return null;
     return {
       name: user.name ?? "",
@@ -153,10 +205,9 @@ export const setActiveVenture = mutation({
 export const getTeam = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) return [];
-    const viewer = await ctx.db.get(userId);
+    const viewer = await loadActiveUser(ctx);
     if (!viewer) return [];
+    const userId = viewer._id;
 
     const isAdmin = viewer.role === "admin";
     const myVentures = new Set(venturesForUser(viewer, await liveScopeNames(ctx)));
@@ -185,6 +236,7 @@ export const getTeam = query({
         // member gets just enough to render the roster for their own ventures.
         access: isAdmin || u._id === userId ? u.access : visibleGrants(u.access, myVentures),
         ventureRoles: u.ventureRoles ?? [],
+        status: u.status === "inactive" ? ("inactive" as const) : ("active" as const),
       }));
 
     // Pending invites are an admin concern — they expose an address for an
@@ -202,6 +254,7 @@ export const getTeam = query({
       title: i.title ?? undefined,
       access: i.access as Grant[] | undefined,
       ventureRoles: i.ventureRoles ?? [],
+      status: "active" as const,
     }));
 
     return [...members, ...pending];
@@ -237,28 +290,31 @@ export const inviteMember = mutation({
     const actor = await requireAdmin(ctx);
 
     const email = normalizeEmail(args.email);
-    if (!isAllowedEmail(email)) {
-      // Sign-in is domain-locked, so an invite to any other domain could never
-      // be redeemed. Reject it here rather than leaving a dead row behind.
-      const allowed = ALLOWED_EMAIL_DOMAINS.map((d) => `@${d}`).join(" or ");
-      throw new Error(`Team members need ${allowed} address`);
-    }
+    if (!isValidEmail(email)) throw new Error("Enter a valid email address.");
 
     const live = await liveScopeNames(ctx);
     const access = accessForRole(args.role, args.access, live);
     const ventureRoles = cleanVentureRoles(args.ventureRoles, live);
 
-    const existingUser = await ctx.db
-      .query("users")
-      .withIndex("email", (q) => q.eq("email", email))
-      .unique();
+    const existingUser = await findUserByEmail(ctx, email);
 
     if (existingUser) {
+      if (
+        existingUser.role === "admin" &&
+        existingUser.status !== "inactive" &&
+        args.role !== "admin" &&
+        (await activeAdminCount(ctx)) <= 1
+      ) {
+        throw new Error("You are the only admin — promote someone else first");
+      }
       await ctx.db.patch(existingUser._id, {
+        email,
         role: args.role,
         title: args.title,
         access,
         ventureRoles,
+        status: "active",
+        ...(args.name ? { name: args.name } : {}),
       });
       return { status: "updated" as const, userId: existingUser._id };
     }
@@ -313,16 +369,14 @@ export const updateMember = mutation({
       target.role === "admin" &&
       nextRole !== "admin"
     ) {
-      const admins = (await ctx.db.query("users").collect()).filter(
-        (u) => u.role === "admin",
-      );
-      if (admins.length <= 1) {
+      if ((await activeAdminCount(ctx)) <= 1) {
         throw new Error("You are the only admin — promote someone else first");
       }
     }
 
     const live = await liveScopeNames(ctx);
     await ctx.db.patch(args.userId, {
+      status: "active",
       ...(args.title !== undefined ? { title: args.title } : {}),
       ...(args.role !== undefined ? { role: args.role } : {}),
       ...(args.access !== undefined
@@ -345,22 +399,40 @@ export const revokeInvite = mutation({
 });
 
 /**
- * Strip a member of all access. Deliberately not a delete: removing the user
- * doc would orphan their Convex Auth session and account rows, and we want the
- * record of who had access to survive.
+ * Deactivate a member. The user document stays so the record of who had access
+ * survives, but their sessions, refresh tokens and unused codes are deleted
+ * and every server check treats them as signed out.
  */
 export const removeMember = mutation({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
     const actor = await requireAdmin(ctx);
     if (actor._id === args.userId) {
-      throw new Error("You cannot remove your own access");
+      throw new Error("You cannot deactivate your own access");
     }
+    const target = await ctx.db.get(args.userId);
+    if (!target) throw new Error("No such member");
+    if (target.role === "admin" && target.status !== "inactive" && (await activeAdminCount(ctx)) <= 1) {
+      throw new Error("You cannot deactivate the only admin");
+    }
+    await revokeSessions(ctx, args.userId, target.email);
     await ctx.db.patch(args.userId, {
       role: "member",
+      status: "inactive",
       access: [],
       ventureRoles: undefined,
     });
+  },
+});
+
+/** Let a deactivated member sign in again. Page access stays as it was left. */
+export const reactivateMember = mutation({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const target = await ctx.db.get(args.userId);
+    if (!target) throw new Error("No such member");
+    await ctx.db.patch(args.userId, { status: "active" });
   },
 });
 
@@ -379,7 +451,17 @@ export const setRole = mutation({
     role: v.union(v.literal("admin"), v.literal("member")),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx);
+    const actor = await requireAdmin(ctx);
+    const target = await ctx.db.get(args.userId);
+    if (!target) throw new Error("No such member");
+    if (
+      actor._id === args.userId &&
+      target.role === "admin" &&
+      args.role !== "admin" &&
+      (await activeAdminCount(ctx)) <= 1
+    ) {
+      throw new Error("You are the only admin — promote someone else first");
+    }
     await ctx.db.patch(args.userId, {
       role: args.role,
       // Promoting to admin must clear the matrix, or `access: []` would keep

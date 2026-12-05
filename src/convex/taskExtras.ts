@@ -18,7 +18,7 @@
  * original seed ids ('r01', 'h07'), the same as task_today.
  */
 
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { activeUserId } from "./team";
 import { v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { requireUser } from "./team";
@@ -35,7 +35,7 @@ async function rowFor(ctx: QueryCtx, taskId: string) {
 export const notes = query({
   args: { taskId: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
     const row = await rowFor(ctx, args.taskId);
     return row?.notes ?? [];

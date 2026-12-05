@@ -16,7 +16,7 @@
  * error, and refuses to strand a task that is assigned to it.
  */
 
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { activeUserId } from "./team";
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { requireAdmin, requireUser } from "./team";
@@ -34,7 +34,7 @@ const status = v.union(v.literal("active"), v.literal("paused"));
 export const listByVenture = query({
   args: { venture: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
     const rows = await ctx.db
       .query("agents")
@@ -59,7 +59,7 @@ export const listByVenture = query({
 export const get = query({
   args: { id: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return null;
     const id = ctx.db.normalizeId("agents", args.id);
     return id ? await ctx.db.get(id) : null;
@@ -223,7 +223,7 @@ export const finishRun = mutation({
 export const runsForTask = query({
   args: { taskId: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
     const rows = await ctx.db
       .query("agent_runs")

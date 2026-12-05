@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import LoginForm from '@/components/LoginForm';
 import Logo from '@/components/Logo';
 
@@ -11,9 +12,10 @@ export default function LoginPage() {
         </div>
         <div className="login-header">
           <h1>Sign in</h1>
-          <p>Internal access only. Google account on the @codelude.com domain required.</p>
+          <p>Internal access only. Enter your team email and we’ll send a one-time code.</p>
         </div>
         <LoginForm />
+        <Link href="/join" className="login-join">Join our team</Link>
       </div>
     </div>
   );

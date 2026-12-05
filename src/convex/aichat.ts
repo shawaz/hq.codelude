@@ -11,7 +11,7 @@
  * top of that, so a member who loses access to a venture also loses its history.
  */
 
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { activeUserId } from "./team";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
@@ -49,7 +49,7 @@ async function requireVenture(ctx: AnyCtx, venture: string): Promise<Doc<"users"
 export const today = query({
   args: { venture: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
     const user = await ctx.db.get(userId);
     if (!user || !venturesForUser(user, await liveScopeNames(ctx)).includes(args.venture)) return [];
@@ -74,7 +74,7 @@ export const today = query({
 export const history = query({
   args: { venture: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
     const user = await ctx.db.get(userId);
     if (!user || !venturesForUser(user, await liveScopeNames(ctx)).includes(args.venture)) return [];
@@ -118,7 +118,7 @@ export const history = query({
 export const dayMessages = query({
   args: { venture: v.string(), day: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
     const user = await ctx.db.get(userId);
     if (!user || !venturesForUser(user, await liveScopeNames(ctx)).includes(args.venture)) return [];
@@ -146,7 +146,7 @@ export const dayMessages = query({
 export const pendingSummary = query({
   args: { venture: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return null;
     const user = await ctx.db.get(userId);
     if (!user || !venturesForUser(user, await liveScopeNames(ctx)).includes(args.venture)) return null;

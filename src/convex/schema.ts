@@ -41,13 +41,17 @@ const schema = defineSchema({
     ventureRoles: v.optional(
       v.array(v.object({ venture: v.string(), role: v.string() })),
     ),
+
+    // undefined and "active" may sign in. "inactive" is a deactivated member:
+    // their sessions are deleted and every server check rejects them.
+    status: v.optional(v.union(v.literal("active"), v.literal("inactive"))),
   })
     .index("email", ["email"])
     .index("phone", ["phone"]),
 
-  // Pending team members. A person cannot exist in `users` until they have
-  // signed in with Google, so an admin configures them here first; auth.ts
-  // applies and deletes the invite on their first sign-in.
+  // Pending team members. An admin adds the address here; the first OTP
+  // request creates the user from this row and deletes it. No code is sent
+  // for an address that is neither a user, an invite, nor a bootstrap admin.
   invites: defineTable({
     email: v.string(),   // lowercased on write — the join key against users.email
     name: v.optional(v.string()),
@@ -62,6 +66,21 @@ const schema = defineSchema({
     invitedBy: v.id("users"),
     createdAt: v.number(),
   }).index("by_email", ["email"]),
+
+  // One-time permit to ask Convex Auth to email a code. prepare() writes it;
+  // redeemTicket() consumes it inside the sign-in mutation. Not the OTP itself
+  // — that hash lives in authVerificationCodes.
+  otpTickets: defineTable({
+    email: v.string(),
+    expiresAt: v.number(),
+  }).index("by_email", ["email"]),
+
+  // Fixed-window counters for code requests. Key is "email:…" or "ip:…".
+  otpRateLimits: defineTable({
+    key: v.string(),
+    windowStart: v.number(),
+    count: v.number(),
+  }).index("by_key", ["key"]),
 
   // ─── Writable app data ──────────────────────────────────────────────
 
@@ -307,6 +326,49 @@ const schema = defineSchema({
     .index("by_org", ["orgId"])
     .index("by_org_primary", ["orgId", "isPrimary"]),
 
+  // ─── Social content scheduler ──────────────────────────────────────
+  // Drafts and publishing state live here rather than in the static marketing
+  // seed file, so the Content page can be used as the source of truth.
+  content_items: defineTable({
+    venture: v.string(),
+    account: v.string(),
+    platform: v.union(v.literal("Instagram"), v.literal("X"), v.literal("LinkedIn")),
+    type: v.union(
+      v.literal("Post"),
+      v.literal("Thread"),
+      v.literal("Carousel"),
+      v.literal("Reel"),
+      v.literal("Article"),
+    ),
+    status: v.union(
+      v.literal("idea"),
+      v.literal("draft"),
+      v.literal("review"),
+      v.literal("approved"),
+      v.literal("scheduled"),
+      v.literal("publishing"),
+      v.literal("published"),
+      v.literal("failed"),
+      v.literal("archived"),
+    ),
+    title: v.string(),
+    body: v.string(),
+    mediaUrl: v.optional(v.string()),
+    scheduledAt: v.optional(v.number()),
+    createdBy: v.id("users"),
+    owner: v.string(),
+    approvedBy: v.optional(v.id("users")),
+    approvedAt: v.optional(v.number()),
+    publishedAt: v.optional(v.number()),
+    publishedUrl: v.optional(v.string()),
+    publishError: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_venture", ["venture"])
+    .index("by_venture_status", ["venture", "status"])
+    .index("by_scheduled_status", ["status", "scheduledAt"]),
+
   // ─── Tasks ──────────────────────────────────────────────────────────
   // Migrated out of src/lib/tasks.ts, which was 87 hardcoded literals with no
   // way to create, edit or complete anything. That file is now a seed source
@@ -392,7 +454,12 @@ const schema = defineSchema({
       v.literal("Contract"),
       v.literal("Part-time"),
       v.literal("Advisory"),
+      v.literal("Internship"),
     ),
+    // Shown on the public /join page when status is "open".
+    description: v.optional(v.string()),
+    applyUrl: v.optional(v.string()),
+    applyEmail: v.optional(v.string()),
     status: v.union(
       v.literal("open"),
       v.literal("hiring"),
@@ -435,13 +502,36 @@ const schema = defineSchema({
       v.literal("rejected"),
     ),
     notes: v.optional(v.string()),
+    // Set when someone applies from /join. Older rows only have the title string.
+    positionId: v.optional(v.id("positions")),
+    link: v.optional(v.string()),
     resumeId: v.optional(v.id("_storage")),
     resumeName: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.optional(v.number()),
   })
     .index("by_status", ["status"])
-    .index("by_position", ["position"]),
+    .index("by_position", ["position"])
+    .index("by_positionId", ["positionId"]),
+
+  // Someone already working with the company, asking HR to add their HQ login.
+  // Public to submit. Admins approve or dismiss. Not a sign-up.
+  accessRequests: defineTable({
+    name: v.string(),
+    email: v.string(),
+    role: v.string(),
+    note: v.optional(v.string()),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("dismissed"),
+    ),
+    createdAt: v.number(),
+    resolvedAt: v.optional(v.number()),
+    resolvedBy: v.optional(v.id("users")),
+  })
+    .index("by_email", ["email"])
+    .index("by_status", ["status"]),
 
   // ─── AI agents ──────────────────────────────────────────────────────
   // Migrated out of src/lib/agents.ts, which held seventeen literals under a

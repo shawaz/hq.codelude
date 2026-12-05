@@ -38,7 +38,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: 'How to add a new team member to HQ',
     venture: 'Codelude',
     category: 'Admin',
-    content: `1. Add their email as a user in the Google Workspace codelude.com domain\n2. Ask them to visit hq.codelude.com → Continue with Google\n3. Sign-in is restricted to @codelude.com accounts (enforced by Convex Auth)\n4. They will appear in HQ → Team as a member\n5. The first person to sign in becomes admin and can assign roles from the Convex dashboard`,
+    content: `1. An admin opens HQ → Team and adds their email (no self-serve sign-up)\n2. They visit hq.codelude.com, enter that email, and use the one-time code sent to it\n3. Addresses that are not on the team do not receive a code and do not get an account\n4. Deactivate someone on the Team page to sign them out and block further codes\n5. The first admins come from the HQ_ADMIN_EMAILS env var on Convex, not from whoever signs in first`,
   },
   {
     title: 'How to check server health',

@@ -12,7 +12,7 @@
  *   3. client calls create() / attachResume() with the storageId
  */
 
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { activeUserId } from "./team";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { isActiveScope } from "./access";
@@ -40,7 +40,7 @@ const status = v.union(
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await activeUserId(ctx);
     if (userId === null) return [];
 
     // Candidates who applied to an archived venture stay in the table and out
