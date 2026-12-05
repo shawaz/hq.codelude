@@ -2,7 +2,7 @@
 
 Internal dashboard for Codelude. Production is [hq.codelude.com](https://hq.codelude.com).
 
-Sign-in is a one-time code emailed to an address that is already on the team. There is no sign-up. Admins add and deactivate people on the Team page. Addresses in the Convex env var `HQ_ADMIN_EMAILS` can always sign in, so the first admin is not created by whoever happens to visit.
+Sign-in is a one-time code emailed only to an active team member. If the address is not on the team, or the member has been deactivated, the login page says so and does not send a code. Pending invites and `HQ_ADMIN_EMAILS` can still receive a code. There is no sign-up. Admins add and deactivate people on the Team page. Addresses in `HQ_ADMIN_EMAILS` can sign in before a user row exists, so the first admin is not created by whoever happens to visit. A deactivated member cannot sign in even if that address is still in `HQ_ADMIN_EMAILS`.
 
 The variables, and where each one has to be set, are listed in [`.env.example`](.env.example). Do not commit real values or the admin list — this repository is public.
 

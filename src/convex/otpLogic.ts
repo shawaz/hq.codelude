@@ -6,11 +6,13 @@
 
 export const OTP_PROVIDER_ID = "resend-otp";
 
-/** Shown for both hits and misses so the form does not reveal who is on the team. */
-export const OTP_NEUTRAL_MESSAGE =
-  "If this email is on the team, a code has been sent.";
+export const OTP_NOT_MEMBER_MESSAGE = "This email isn't on the Codelude team.";
 
-export const OTP_RATE_LIMIT_MESSAGE = "Too many attempts. Try again later.";
+export function otpSentMessage(email: string): string {
+  return `We sent a code to ${email}`;
+}
+
+export const OTP_RATE_LIMIT_MESSAGE = "Too many attempts, try again later.";
 
 export const OTP_INVALID_EMAIL_MESSAGE = "Enter a valid email address.";
 

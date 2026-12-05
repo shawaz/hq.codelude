@@ -96,6 +96,10 @@ body{background:var(--black);color:var(--off-white);font-family:var(--font-head)
 .login-code{letter-spacing:0.35em;text-align:center;font-size:1.05rem}
 .login-back{background:none;border:none;padding:0;cursor:pointer;font-family:var(--font-mono);font-size:0.6rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)}
 .login-back:hover{color:var(--off-white)}
+.login-not-member{font-family:var(--font-mono);font-size:0.68rem;color:var(--off-white);line-height:1.6}
+.login-not-member-actions{display:flex;flex-direction:column;gap:0.45rem;margin-top:0.75rem}
+.login-not-member-actions a{color:var(--accent-text);text-decoration:none;letter-spacing:0.06em}
+.login-not-member-actions a:hover{text-decoration:underline}
 .login-join{display:block;margin-top:1.5rem;text-align:center;font-family:var(--font-mono);font-size:0.62rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent-text);text-decoration:none;border:1px solid var(--card-border);padding:0.7rem 1rem}
 .login-join:hover{border-color:var(--accent-text)}
 .join-page{align-items:flex-start;padding-top:3rem}

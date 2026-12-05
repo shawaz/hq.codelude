@@ -90,20 +90,22 @@ export async function ensureAdminUser(
 }
 
 /**
- * True only for someone who may receive a code: an active user, a pending
- * invite, or an address in HQ_ADMIN_EMAILS. Internal so it is not a public
- * membership oracle.
+ * Active members, pending invites, and bootstrap admins who are not
+ * deactivated may receive a code. A deactivated user is refused even if
+ * their address is still listed in HQ_ADMIN_EMAILS.
  */
+export async function mayReceiveCode(ctx: DbCtx, email: string): Promise<boolean> {
+  const normalized = normalizeEmail(email);
+  if (!isValidEmail(normalized)) return false;
+  const user = await findUserByEmail(ctx, normalized);
+  if (user) return user.status !== "inactive";
+  if (isBootstrapAdmin(normalized)) return true;
+  return (await findInvite(ctx, normalized)) !== null;
+}
+
 export const eligible = internalQuery({
   args: { email: v.string() },
-  handler: async (ctx, { email }) => {
-    const normalized = normalizeEmail(email);
-    if (!isValidEmail(normalized)) return false;
-    if (isBootstrapAdmin(normalized)) return true;
-    const user = await findUserByEmail(ctx, normalized);
-    if (user) return user.status !== "inactive";
-    return (await findInvite(ctx, normalized)) !== null;
-  },
+  handler: async (ctx, { email }) => mayReceiveCode(ctx, email),
 });
 
 export async function chargeWindow(
@@ -128,13 +130,10 @@ export async function chargeWindow(
 }
 
 /**
- * Count a code request and, when it is still under the limit, leave a
- * short-lived ticket that `redeemTicket` consumes.
- *
- * Always returns the same shape. `limited` is true for every address once
- * the email or IP window is full — it does not say whether the address is
- * on the team. The IP counter is applied only when `secret` matches
- * OTP_INTERNAL_SECRET, which the Next.js route holds and the browser does not.
+ * Count every code request, including ones that are not on the team, then
+ * say which outcome it was. A ticket is written only for someone who may
+ * receive a code, and only when the email and IP windows still have room.
+ * The IP counter applies when `secret` matches OTP_INTERNAL_SECRET.
  */
 export const prepare = mutation({
   args: {
@@ -144,10 +143,9 @@ export const prepare = mutation({
   },
   handler: async (ctx, args) => {
     const email = normalizeEmail(args.email);
-    if (!isValidEmail(email)) return { limited: false as const };
+    if (!isValidEmail(email)) return { status: "invalid" as const };
 
     const emailLimited = await chargeWindow(ctx, `email:${email}`, MAX_SENDS_PER_EMAIL);
-
     let ipLimited = false;
     const configured = process.env.OTP_INTERNAL_SECRET ?? "";
     const ip = args.ip?.trim().slice(0, 64) ?? "";
@@ -161,14 +159,14 @@ export const prepare = mutation({
       .collect();
     for (const row of existing) await ctx.db.delete(row._id);
 
-    if (!emailLimited && !ipLimited) {
-      await ctx.db.insert("otpTickets", {
-        email,
-        expiresAt: Date.now() + TICKET_TTL_MS,
-      });
-    }
+    if (emailLimited || ipLimited) return { status: "limited" as const };
+    if (!(await mayReceiveCode(ctx, email))) return { status: "not_member" as const };
 
-    return { limited: emailLimited || ipLimited };
+    await ctx.db.insert("otpTickets", {
+      email,
+      expiresAt: Date.now() + TICKET_TTL_MS,
+    });
+    return { status: "sent" as const };
   },
 });
 
@@ -195,9 +193,7 @@ export async function redeemTicket(
 
   const user = await findUserByEmail(ctx, email);
   if (user) {
-    if (user.status === "inactive" && !isBootstrapAdmin(email)) {
-      throw new Error(SIGN_IN_FAILED);
-    }
+    if (user.status === "inactive") throw new Error(SIGN_IN_FAILED);
     if (isBootstrapAdmin(email)) return await ensureAdminUser(ctx, email);
     if (user.email !== email) await ctx.db.patch(user._id, { email });
     return user._id;
@@ -239,19 +235,22 @@ export async function finishVerification(
   const email = normalizeEmail(args.email);
   if (!args.existingUserId) throw new Error(SIGN_IN_FAILED);
 
+  const existing = await ctx.db.get(args.existingUserId);
+  if (!existing || existing.status === "inactive") throw new Error(SIGN_IN_FAILED);
+
   if (isBootstrapAdmin(email)) {
     const userId = await ensureAdminUser(ctx, email);
+    const promoted = await ctx.db.get(userId);
+    if (!promoted || promoted.status === "inactive") throw new Error(SIGN_IN_FAILED);
     await ctx.db.patch(userId, { emailVerificationTime: Date.now() });
     return userId;
   }
 
-  const user = await ctx.db.get(args.existingUserId);
-  if (!user || user.status === "inactive") throw new Error(SIGN_IN_FAILED);
-  await ctx.db.patch(user._id, {
+  await ctx.db.patch(existing._id, {
     emailVerificationTime: Date.now(),
-    ...(isValidEmail(email) && user.email !== email ? { email } : {}),
+    ...(isValidEmail(email) && existing.email !== email ? { email } : {}),
   });
-  return user._id;
+  return existing._id;
 }
 
 /** Idempotent. Reads HQ_ADMIN_EMAILS on the Convex deployment. */

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
@@ -20,6 +21,8 @@ type OpenRole = {
 
 export default function JoinBoard() {
   const roles = useQuery(api.join.listOpen) as OpenRole[] | undefined;
+  const params = useSearchParams();
+  const [hrEmail, setHrEmail] = useState(() => params.get('email') ?? '');
   const [applying, setApplying] = useState<OpenRole | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -148,14 +151,14 @@ export default function JoinBoard() {
           </form>
         )}
 
-        <section className="join-section">
+        <section className="join-section" id="notify-hr">
           <h2>Already onboarded? Notify HR</h2>
           <p className="login-note">If you already work with Codelude and need an HQ login, tell HR. This does not create an account.</p>
           <form className="login-form" onSubmit={notify}>
             <label className="form-label" htmlFor="hr-name">Full name</label>
             <input id="hr-name" name="name" className="form-input" required />
             <label className="form-label" htmlFor="hr-email">Work email</label>
-            <input id="hr-email" name="email" type="email" className="form-input" required />
+            <input id="hr-email" name="email" type="email" className="form-input" required value={hrEmail} onChange={(e) => setHrEmail(e.target.value)} />
             <label className="form-label" htmlFor="hr-role">Role / team</label>
             <input id="hr-role" name="role" className="form-input" required />
             <label className="form-label" htmlFor="hr-note">Note</label>
