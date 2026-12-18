@@ -206,8 +206,20 @@ export const HANDBOOK: HandbookSection[] = [
     icon: '◆',
     articles: [
       {
+        title: 'About Codelude',
+        content: `Codelude is Codelude Software Private Limited, founded by Shawaz Sharif and registered in Mangalore, Karnataka, India.\n\nBrand tagline: Built for AI. Made for humanity.\n\nMission: Let AI do the machine work so people get their humanity back — and more moments with the people they love.\n\nWe build AI so repetitive, mechanical work can leave people's plates. The point is time, attention, and presence returned to human life.`,
+      },
+      {
+        title: 'What We Do',
+        content: `Codelude builds and scales AI-first ventures and platforms.\n\nOur ventures and platforms include:\n— Franchiseen\n— Roborns\n— NanoTrade\n— Taswiq\n— Hubcv\n— LLIFE\n— Myryds\n\nWe also build AI Agentic Resource Planning at hq.codelude.com — the company OS this handbook lives in — and AI-based platforms for AI startups.\n\nEach platform is built so AI can take the machine work: assistants, bots, agents, and automation that people actually use.`,
+      },
+      {
+        title: 'How We Make Money (AI Credits)',
+        content: `Codelude's main profit is in AI credits.\n\nWe monetize AI usage, bots, agents, and automation across our platforms through AI credits. When a person, team, or startup runs AI work on a Codelude platform — generating, analysing, automating, or operating an agent — that usage is metered and paid for in AI credits.\n\nSubscriptions, seats, and other product revenue may exist on individual platforms. They support the products. The core of the business is AI credits: the unit we sell when AI does the work.\n\nProduct, platform, and go-to-market decisions all return to the same question: does this increase useful AI usage that people will pay for in credits?`,
+      },
+      {
         title: 'What Codelude is',
-        content: `Codelude is a deep-tech venture studio. We build infrastructure-layer companies simultaneously — not sequentially. We are not a startup, not a fund, and not a consultancy. We are a builder.\n\nEach venture targets a fundamental gap in physical, financial, digital, or home infrastructure. We run them in parallel because the compounding effects between them — capital, data, distribution — are more valuable than going deep on one alone.\n\nThe HoldCo structure means all ventures share a single cap table at the top. This is not a portfolio of independent bets — it is a system.`,
+        content: `Codelude is an AI-first company. We build and scale AI-first ventures and platforms in parallel. We are a builder.\n\nEach platform exists to let AI do machine work so people get their time back. We run them in parallel because the compounding effects between them — shared AI infrastructure, credits, data, and distribution — are more valuable than going deep on one product alone.\n\nThis is a system of products under one company, built to the same mission: Built for AI. Made for humanity.`,
       },
       {
         title: 'The operating principles',
@@ -260,12 +272,16 @@ export const HANDBOOK: HandbookSection[] = [
     icon: '◇',
     articles: [
       {
+        title: 'AI credits revenue',
+        content: `Codelude's main profit is in AI credits. Track credit sales, usage, and balances as first-class revenue.\n\nWhat AI credits cover:\n— AI usage on our platforms (assistants, generation, analysis, summaries)\n— Bots and agents that run work on a user's behalf\n— Automation that consumes AI across Franchiseen, Roborns, NanoTrade, Taswiq, Hubcv, LLIFE, Myryds, HQ, and platforms we build for AI startups\n\nRules:\n— Meter AI work in credits so usage is visible to the customer and to us\n— Log monthly AI-credit revenue in HQ → Finance alongside other actuals\n— Do not bury credit revenue inside a generic subscription line without a note\n— Price and package decisions that change how credits are sold need founder approval\n\nSee Culture → How We Make Money (AI Credits) for the business-model statement.`,
+      },
+      {
         title: 'Expense policy',
         content: `All expenses must be:\n1. Pre-approved for amounts above $200 USD\n2. Logged in HQ → Finance → Payee or Invoice within 3 business days\n3. Supported by a receipt (photo is fine for small amounts)\n\nCategories:\n— Infrastructure and SaaS: automatically approved if in budget\n— Travel: pre-approved per trip (see Travel policy)\n— Legal and professional services: founder approval required\n— One-time capex above $1,000: founder approval required\n\nNo petty cash. All payments via company card or bank transfer — never personal accounts without prior approval and same-day reimbursement.`,
       },
       {
         title: 'Invoicing',
-        content: `Outgoing invoices:\n— Use the HQ → Finance → Invoice module to log all invoices\n— Invoice numbering: INV-[three digit sequence] (e.g. INV-006)\n— Payment terms: net 7 days for standard, net 30 for enterprise\n— Currency: USD for international, INR for India-only, AED for UAE\n\nIncoming invoices (from vendors):\n— Log in HQ → Finance → Payee\n— Approve within 3 business days\n— Pay within stated payment terms\n\nNanotrade subscription revenue: tracked separately in Nanotrade P&L. Log monthly totals in HQ.`,
+        content: `Outgoing invoices:\n— Use the HQ → Finance → Invoice module to log all invoices\n— Invoice numbering: INV-[three digit sequence] (e.g. INV-006)\n— Payment terms: net 7 days for standard, net 30 for enterprise\n— Currency: USD for international, INR for India-only, AED for UAE\n\nIncoming invoices (from vendors):\n— Log in HQ → Finance → Payee\n— Approve within 3 business days\n— Pay within stated payment terms\n\nNanotrade subscription revenue: tracked separately in Nanotrade P&L. Log monthly totals in HQ.\n\nAI credits revenue: Codelude's main profit. Log monthly credit sales and usage totals in HQ. See Finance → AI credits revenue.`,
       },
       {
         title: 'Budget discipline',

@@ -12,7 +12,7 @@ export default function HandbookPage() {
   return (
     <div>
       <h1 className="page-title">Handbook</h1>
-      <p className="page-sub">Company policies, operating principles, communication norms, and process documentation.</p>
+      <p className="page-sub">Company overview, what we do, how we make money, policies, operating principles, and process documentation.</p>
 
       <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: '1.5rem', alignItems: 'start' }}>
         {/* Section nav */}
